@@ -61,6 +61,10 @@ class ActionExecutor(private val service: KeyPlusAccessibilityService) {
         }
     }
 
+    fun showRecents() {
+        service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_RECENTS)
+    }
+
     fun takeScreenshot() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             takeScreenshotApi30()

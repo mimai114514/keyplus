@@ -154,7 +154,7 @@ class KeyPlusAccessibilityService : AccessibilityService() {
                 actionExecutor.showPowerDialog()
             }
             KeyAction.DOUBLE_PRESS -> {
-                actionExecutor.showFloatingWindow()
+                actionExecutor.showRecents()
             }
             KeyAction.COMBO_PRESS -> {
                 actionExecutor.takeScreenshot()

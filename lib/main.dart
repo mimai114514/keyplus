@@ -263,7 +263,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         _buildInstructionItem(
           icon: Icons.double_arrow,
           title: '双击SOS键',
-          description: '弹出悬浮窗',
+          description: '打开多任务界面',
         ),
         _buildInstructionItem(
           icon: Icons.add,

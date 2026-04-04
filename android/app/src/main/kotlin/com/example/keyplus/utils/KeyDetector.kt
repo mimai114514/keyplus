@@ -10,6 +10,8 @@ class KeyDetector {
     private var isVolumeDownPressed = false
     private var pendingSinglePress = false
     private var pendingRunnable: Runnable? = null
+    private var longPressTriggered = false
+    private var longPressRunnable: Runnable? = null
     
     private val handler = Handler(Looper.getMainLooper())
     
@@ -23,23 +25,33 @@ class KeyDetector {
     fun onSosKeyDown() {
         sosPressStartTime = System.currentTimeMillis()
         isSosKeyPressed = true
+        longPressTriggered = false
+        
+        longPressRunnable = Runnable {
+            if (isSosKeyPressed && !longPressTriggered) {
+                longPressTriggered = true
+                cancelPendingSinglePress()
+                onKeyActionListener?.invoke(KeyAction.LONG_PRESS)
+            }
+        }
+        handler.postDelayed(longPressRunnable!!, LONG_PRESS_THRESHOLD)
     }
 
     fun onSosKeyUp(): KeyAction? {
         if (!isSosKeyPressed) return null
         
         isSosKeyPressed = false
-        val pressDuration = System.currentTimeMillis() - sosPressStartTime
+        cancelLongPressCheck()
+        
+        if (longPressTriggered) {
+            return null
+        }
+        
         val currentTime = System.currentTimeMillis()
         
         if (isVolumeDownPressed) {
             cancelPendingSinglePress()
             return KeyAction.COMBO_PRESS
-        }
-        
-        if (pressDuration >= LONG_PRESS_THRESHOLD) {
-            cancelPendingSinglePress()
-            return KeyAction.LONG_PRESS
         }
         
         if (currentTime - lastSosPressTime < DOUBLE_PRESS_THRESHOLD) {
@@ -62,6 +74,11 @@ class KeyDetector {
         return null
     }
     
+    private fun cancelLongPressCheck() {
+        longPressRunnable?.let { handler.removeCallbacks(it) }
+        longPressRunnable = null
+    }
+    
     private fun cancelPendingSinglePress() {
         pendingSinglePress = false
         pendingRunnable?.let { handler.removeCallbacks(it) }
@@ -77,10 +94,12 @@ class KeyDetector {
     }
 
     fun reset() {
+        cancelLongPressCheck()
         cancelPendingSinglePress()
         lastSosPressTime = 0L
         sosPressStartTime = 0L
         isSosKeyPressed = false
         isVolumeDownPressed = false
+        longPressTriggered = false
     }
 }
