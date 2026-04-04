@@ -4,15 +4,13 @@ import android.os.Handler
 import android.os.Looper
 
 class KeyDetector {
-    private var lastSosPressTime = 0L
-    private var sosPressStartTime = 0L
+    private var pressCount = 0
     private var isSosKeyPressed = false
     private var isVolumeDownPressed = false
-    private var pendingSinglePress = false
-    private var pendingRunnable: Runnable? = null
     private var longPressTriggered = false
     private var longPressRunnable: Runnable? = null
     private var comboMode = false
+    private var multiPressRunnable: Runnable? = null
     
     private val handler = Handler(Looper.getMainLooper())
     
@@ -20,11 +18,10 @@ class KeyDetector {
     
     companion object {
         private const val LONG_PRESS_THRESHOLD = 500L
-        private const val DOUBLE_PRESS_THRESHOLD = 300L
+        private const val MULTI_PRESS_THRESHOLD = 300L
     }
 
     fun onSosKeyDown() {
-        sosPressStartTime = System.currentTimeMillis()
         isSosKeyPressed = true
         longPressTriggered = false
         
@@ -33,20 +30,24 @@ class KeyDetector {
             return
         }
         
-        longPressRunnable = Runnable {
-            if (isSosKeyPressed && !longPressTriggered && !comboMode) {
-                longPressTriggered = true
-                cancelPendingSinglePress()
-                onKeyActionListener?.invoke(KeyAction.LONG_PRESS)
+        if (pressCount == 0) {
+            longPressRunnable = Runnable {
+                if (isSosKeyPressed && !longPressTriggered && !comboMode) {
+                    longPressTriggered = true
+                    cancelMultiPressCheck()
+                    pressCount = 0
+                    onKeyActionListener?.invoke(KeyAction.LONG_PRESS)
+                }
             }
+            handler.postDelayed(longPressRunnable!!, LONG_PRESS_THRESHOLD)
         }
-        handler.postDelayed(longPressRunnable!!, LONG_PRESS_THRESHOLD)
     }
     
     private fun enterComboMode() {
         comboMode = true
         cancelLongPressCheck()
-        cancelPendingSinglePress()
+        cancelMultiPressCheck()
+        pressCount = 0
     }
 
     fun onSosKeyUp(): KeyAction? {
@@ -67,24 +68,19 @@ class KeyDetector {
             return null
         }
         
-        val currentTime = System.currentTimeMillis()
+        pressCount++
         
-        if (currentTime - lastSosPressTime < DOUBLE_PRESS_THRESHOLD) {
-            cancelPendingSinglePress()
-            lastSosPressTime = 0L
-            return KeyAction.DOUBLE_PRESS
-        }
+        cancelMultiPressCheck()
         
-        lastSosPressTime = currentTime
-        
-        pendingRunnable = Runnable {
-            if (pendingSinglePress) {
-                pendingSinglePress = false
-                onKeyActionListener?.invoke(KeyAction.SINGLE_PRESS)
+        multiPressRunnable = Runnable {
+            when (pressCount) {
+                1 -> onKeyActionListener?.invoke(KeyAction.SINGLE_PRESS)
+                2 -> onKeyActionListener?.invoke(KeyAction.DOUBLE_PRESS)
+                3 -> onKeyActionListener?.invoke(KeyAction.TRIPLE_PRESS)
             }
+            pressCount = 0
         }
-        pendingSinglePress = true
-        handler.postDelayed(pendingRunnable!!, DOUBLE_PRESS_THRESHOLD)
+        handler.postDelayed(multiPressRunnable!!, MULTI_PRESS_THRESHOLD)
         
         return null
     }
@@ -94,10 +90,9 @@ class KeyDetector {
         longPressRunnable = null
     }
     
-    private fun cancelPendingSinglePress() {
-        pendingSinglePress = false
-        pendingRunnable?.let { handler.removeCallbacks(it) }
-        pendingRunnable = null
+    private fun cancelMultiPressCheck() {
+        multiPressRunnable?.let { handler.removeCallbacks(it) }
+        multiPressRunnable = null
     }
 
     fun onVolumeDownKeyDown() {
@@ -119,9 +114,8 @@ class KeyDetector {
 
     fun reset() {
         cancelLongPressCheck()
-        cancelPendingSinglePress()
-        lastSosPressTime = 0L
-        sosPressStartTime = 0L
+        cancelMultiPressCheck()
+        pressCount = 0
         isSosKeyPressed = false
         isVolumeDownPressed = false
         longPressTriggered = false

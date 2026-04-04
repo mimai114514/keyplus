@@ -156,6 +156,9 @@ class KeyPlusAccessibilityService : AccessibilityService() {
             KeyAction.DOUBLE_PRESS -> {
                 actionExecutor.showRecents()
             }
+            KeyAction.TRIPLE_PRESS -> {
+                actionExecutor.takeScreenshot()
+            }
             KeyAction.COMBO_PRESS -> {
                 actionExecutor.takeScreenshot()
             }
