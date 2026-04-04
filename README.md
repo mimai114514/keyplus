@@ -1,16 +1,149 @@
-# keyplus
+# KeyPlus
 
-A new Flutter project.
+老人机SOS按键增强应用 - 通过无障碍服务监听SOS按键，实现快捷操作。
 
-## Getting Started
+## 功能特性
 
-This project is a starting point for a Flutter application.
+通过监听老人机上的SOS按键（键码133），根据不同的按键模式触发相应操作：
 
-A few resources to get you started if this is your first Flutter project:
+| 按键模式 | 触发操作 |
+|---------|---------|
+| 短按 | 锁屏 |
+| 长按 | 显示电源菜单 |
+| 双击 | 打开多任务界面 |
+| 三击 | 截屏 |
+| SOS键 + 音量下键 | 截屏 |
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+### 特点
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+- 🚀 **轻量级** - 仅依赖无障碍服务，无需后台常驻
+- 🔒 **隐私安全** - 不收集任何用户数据，所有操作本地完成
+- ⚡ **响应迅速** - 长按达到阈值立即触发，无需等待松开
+- 🎯 **精准识别** - 智能区分单击/双击/三击/长按/组合键
+
+## 系统要求
+
+- Android 9.0 (API 28) 及以上
+- 键码133 (KEYCODE_F13) 映射为SOS按键的设备
+
+## 安装
+
+1. 下载APK文件并安装
+2. 打开应用，按照引导开启必要权限
+
+## 权限说明
+
+### 必需权限
+
+| 权限 | 用途 |
+|------|------|
+| 无障碍服务 | 监听SOS按键事件，执行全局操作（锁屏、电源菜单、多任务、截屏） |
+| 悬浮窗权限 | 显示操作悬浮窗（保留功能） |
+
+### 不需要的权限
+
+- ❌ 设备管理员权限 - 使用无障碍服务的 `GLOBAL_ACTION_LOCK_SCREEN` 实现锁屏
+- ❌ 存储权限 - 截图通过 MediaStore API 保存，无需额外权限
+- ❌ 网络权限 - 无网络请求
+
+## 使用说明
+
+### 开启无障碍服务
+
+1. 打开应用，点击「无障碍服务」右侧的「去设置」
+2. 在系统设置中找到「KeyPlus」
+3. 开启无障碍服务开关
+4. 返回应用，确认状态显示为「已开启」
+
+### 按键操作
+
+- **短按**：快速按下并释放SOS键
+- **长按**：按住SOS键超过500ms，达到阈值后立即触发
+- **双击**：连续两次短按，间隔小于300ms
+- **三击**：连续三次短按，每次间隔小于300ms
+- **组合键**：同时按住SOS键和音量下键
+
+## 技术实现
+
+### 架构
+
+```
+┌─────────────────────────────────────────────────────┐
+│                   Flutter UI Layer                   │
+│  (main.dart - 权限状态显示、引导用户开启权限)          │
+└─────────────────────┬───────────────────────────────┘
+                      │ MethodChannel
+┌─────────────────────▼───────────────────────────────┐
+│              Android Native Layer                    │
+├─────────────────────────────────────────────────────┤
+│  KeyPlusAccessibilityService                         │
+│  ├── KeyDetector (按键模式检测)                       │
+│  │   ├── 单击/双击/三击检测                          │
+│  │   ├── 长按检测                                    │
+│  │   └── 组合键检测                                  │
+│  └── ActionExecutor (动作执行)                       │
+│      ├── lockScreen()                               │
+│      ├── showPowerDialog()                          │
+│      ├── showRecents()                              │
+│      └── takeScreenshot()                           │
+└─────────────────────────────────────────────────────┘
+```
+
+### 核心组件
+
+- **KeyPlusAccessibilityService** - 无障碍服务核心，监听按键事件
+- **KeyDetector** - 按键模式检测器，区分单击/双击/三击/长按/组合键
+- **ActionExecutor** - 动作执行器，执行锁屏、电源菜单、多任务、截图等操作
+
+### 按键检测算法
+
+```
+按键按下 (onKeyDown)
+    │
+    ├── 音量键已按下? ──是──> 进入组合键模式
+    │
+    └── 首次按下? ──是──> 启动长按检测定时器 (500ms)
+    
+按键释放 (onKeyUp)
+    │
+    ├── 组合键模式? ──是──> 等待两个键都释放后触发截屏
+    │
+    ├── 长按已触发? ──是──> 忽略
+    │
+    └── 按键计数++ ──> 启动多击检测定时器 (300ms)
+                          │
+                          └── 定时器到期后根据计数触发动作
+                              1次 → 单击(锁屏)
+                              2次 → 双击(多任务)
+                              3次 → 三击(截屏)
+```
+
+## 构建
+
+```bash
+# 获取依赖
+flutter pub get
+
+# 构建Debug APK
+flutter build apk --debug
+
+# 构建Release APK
+flutter build apk --release
+```
+
+## 注意事项
+
+1. **无障碍服务配置** - 修改无障碍服务配置后需要重新关闭并开启服务才能生效
+2. **键码兼容性** - 不同厂商的老人机可能使用不同的键码映射，本应用默认监听键码133 (KEYCODE_F13)
+3. **截图功能** - 需要 Android 9 及以上版本
+4. **锁屏功能** - 需要 Android 9 及以上版本（使用无障碍服务的 GLOBAL_ACTION_LOCK_SCREEN）
+
+## 隐私声明
+
+- 本应用不收集、不上传任何用户数据
+- 无障碍服务仅用于监听SOS按键事件
+- 所有操作均在本地完成，无网络请求
+
+## 开源协议
+
+MIT License
