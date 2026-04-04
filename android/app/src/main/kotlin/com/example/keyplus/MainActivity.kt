@@ -51,6 +51,9 @@ class MainActivity : FlutterActivity() {
                     openAppSettings()
                     result.success(null)
                 }
+                "getAndroidVersion" -> {
+                    result.success(Build.VERSION.SDK_INT)
+                }
                 else -> {
                     result.notImplemented()
                 }

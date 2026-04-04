@@ -33,7 +33,9 @@ class ActionExecutor(private val service: KeyPlusAccessibilityService) {
     }
 
     fun lockScreen() {
-        if (devicePolicyManager.isAdminActive(deviceAdminComponent)) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
+        } else if (devicePolicyManager.isAdminActive(deviceAdminComponent)) {
             devicePolicyManager.lockNow()
         } else {
             handler.post {

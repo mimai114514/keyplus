@@ -35,6 +35,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   bool _isAccessibilityEnabled = false;
   bool _hasOverlayPermission = false;
   bool _isDeviceAdminEnabled = false;
+  int _androidVersion = 0;
+  
+  static const int androidP = 28;
 
   @override
   void initState() {
@@ -61,11 +64,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       final accessibility = await _channel.invokeMethod<bool>('isAccessibilityEnabled') ?? false;
       final overlay = await _channel.invokeMethod<bool>('hasOverlayPermission') ?? false;
       final deviceAdmin = await _channel.invokeMethod<bool>('isDeviceAdminEnabled') ?? false;
+      final androidVersion = await _channel.invokeMethod<int>('getAndroidVersion') ?? 0;
       
       setState(() {
         _isAccessibilityEnabled = accessibility;
         _hasOverlayPermission = overlay;
         _isDeviceAdminEnabled = deviceAdmin;
+        _androidVersion = androidVersion;
       });
     } on PlatformException catch (e) {
       debugPrint('Error checking permissions: ${e.message}');
@@ -95,9 +100,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       debugPrint('Error requesting device admin: ${e.message}');
     }
   }
+  
+  bool get _needsDeviceAdmin => _androidVersion < androidP;
 
   @override
   Widget build(BuildContext context) {
+    final allGranted = _isAccessibilityEnabled && _hasOverlayPermission;
+    
     return Scaffold(
       appBar: AppBar(
         title: const Text('KeyPlus'),
@@ -180,14 +189,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           isGranted: _hasOverlayPermission,
           onTap: _hasOverlayPermission ? null : _requestOverlayPermission,
         ),
-        const SizedBox(height: 8),
-        _buildPermissionItem(
-          title: '设备管理员',
-          description: '锁屏功能需要此权限',
-          isGranted: _isDeviceAdminEnabled,
-          onTap: _isDeviceAdminEnabled ? null : _requestDeviceAdmin,
-          isOptional: true,
-        ),
+        if (_needsDeviceAdmin) ...[
+          const SizedBox(height: 8),
+          _buildPermissionItem(
+            title: '设备管理员',
+            description: '锁屏功能需要此权限（Android 9以下）',
+            isGranted: _isDeviceAdminEnabled,
+            onTap: _isDeviceAdminEnabled ? null : _requestDeviceAdmin,
+            isOptional: true,
+          ),
+        ],
       ],
     );
   }
