@@ -135,11 +135,11 @@ class KeyPlusAccessibilityService : AccessibilityService() {
         when (event.action) {
             KeyEvent.ACTION_DOWN -> {
                 keyDetector.onVolumeDownKeyDown()
-                return false
+                return keyDetector.isInComboMode()
             }
             KeyEvent.ACTION_UP -> {
                 keyDetector.onVolumeDownKeyUp()
-                return false
+                return keyDetector.isInComboMode()
             }
         }
         return false

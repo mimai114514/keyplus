@@ -12,6 +12,7 @@ class KeyDetector {
     private var pendingRunnable: Runnable? = null
     private var longPressTriggered = false
     private var longPressRunnable: Runnable? = null
+    private var comboMode = false
     
     private val handler = Handler(Looper.getMainLooper())
     
@@ -27,14 +28,25 @@ class KeyDetector {
         isSosKeyPressed = true
         longPressTriggered = false
         
+        if (isVolumeDownPressed) {
+            enterComboMode()
+            return
+        }
+        
         longPressRunnable = Runnable {
-            if (isSosKeyPressed && !longPressTriggered) {
+            if (isSosKeyPressed && !longPressTriggered && !comboMode) {
                 longPressTriggered = true
                 cancelPendingSinglePress()
                 onKeyActionListener?.invoke(KeyAction.LONG_PRESS)
             }
         }
         handler.postDelayed(longPressRunnable!!, LONG_PRESS_THRESHOLD)
+    }
+    
+    private fun enterComboMode() {
+        comboMode = true
+        cancelLongPressCheck()
+        cancelPendingSinglePress()
     }
 
     fun onSosKeyUp(): KeyAction? {
@@ -43,16 +55,19 @@ class KeyDetector {
         isSosKeyPressed = false
         cancelLongPressCheck()
         
+        if (comboMode) {
+            if (!isVolumeDownPressed && !isSosKeyPressed) {
+                comboMode = false
+                return KeyAction.COMBO_PRESS
+            }
+            return null
+        }
+        
         if (longPressTriggered) {
             return null
         }
         
         val currentTime = System.currentTimeMillis()
-        
-        if (isVolumeDownPressed) {
-            cancelPendingSinglePress()
-            return KeyAction.COMBO_PRESS
-        }
         
         if (currentTime - lastSosPressTime < DOUBLE_PRESS_THRESHOLD) {
             cancelPendingSinglePress()
@@ -87,10 +102,19 @@ class KeyDetector {
 
     fun onVolumeDownKeyDown() {
         isVolumeDownPressed = true
+        
+        if (isSosKeyPressed && !comboMode) {
+            enterComboMode()
+        }
     }
 
     fun onVolumeDownKeyUp() {
         isVolumeDownPressed = false
+        
+        if (comboMode && !isSosKeyPressed && !isVolumeDownPressed) {
+            comboMode = false
+            onKeyActionListener?.invoke(KeyAction.COMBO_PRESS)
+        }
     }
 
     fun reset() {
@@ -101,5 +125,8 @@ class KeyDetector {
         isSosKeyPressed = false
         isVolumeDownPressed = false
         longPressTriggered = false
+        comboMode = false
     }
+    
+    fun isInComboMode(): Boolean = comboMode
 }
