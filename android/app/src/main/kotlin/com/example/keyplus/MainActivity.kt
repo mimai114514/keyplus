@@ -1,8 +1,5 @@
 package com.example.keyplus
 
-import android.app.admin.DevicePolicyManager
-import android.content.ComponentName
-import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -10,19 +7,13 @@ import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
-import com.example.keyplus.receiver.DeviceAdminReceiver
 
 class MainActivity : FlutterActivity() {
     
     private val CHANNEL = "com.example.keyplus/accessibility"
-    private lateinit var devicePolicyManager: DevicePolicyManager
-    private lateinit var deviceAdminComponent: ComponentName
     
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        
-        devicePolicyManager = getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
-        deviceAdminComponent = ComponentName(this, DeviceAdminReceiver::class.java)
         
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
@@ -38,13 +29,6 @@ class MainActivity : FlutterActivity() {
                 }
                 "requestOverlayPermission" -> {
                     requestOverlayPermission()
-                    result.success(null)
-                }
-                "isDeviceAdminEnabled" -> {
-                    result.success(isDeviceAdminEnabled())
-                }
-                "requestDeviceAdmin" -> {
-                    requestDeviceAdmin()
                     result.success(null)
                 }
                 "openAppSettings" -> {
@@ -108,21 +92,6 @@ class MainActivity : FlutterActivity() {
             }
             startActivity(intent)
         }
-    }
-    
-    private fun isDeviceAdminEnabled(): Boolean {
-        return devicePolicyManager.isAdminActive(deviceAdminComponent)
-    }
-    
-    private fun requestDeviceAdmin() {
-        val intent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
-            putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, deviceAdminComponent)
-            putExtra(
-                DevicePolicyManager.EXTRA_ADD_EXPLANATION,
-                "启用设备管理员权限以使用锁屏功能"
-            )
-        }
-        startActivity(intent)
     }
     
     private fun openAppSettings() {

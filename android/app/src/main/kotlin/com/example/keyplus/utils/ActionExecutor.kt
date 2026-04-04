@@ -1,9 +1,6 @@
 package com.example.keyplus.utils
 
 import android.accessibilityservice.AccessibilityService
-import android.app.admin.DevicePolicyManager
-import android.content.ComponentName
-import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.media.MediaActionSound
@@ -13,18 +10,9 @@ import android.os.Looper
 import android.util.Log
 import android.widget.Toast
 import com.example.keyplus.accessibility.KeyPlusAccessibilityService
-import com.example.keyplus.receiver.DeviceAdminReceiver
 import com.example.keyplus.service.FloatingWindowService
 
 class ActionExecutor(private val service: KeyPlusAccessibilityService) {
-    
-    private val devicePolicyManager: DevicePolicyManager by lazy {
-        service.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
-    }
-    
-    private val deviceAdminComponent: ComponentName by lazy {
-        ComponentName(service, DeviceAdminReceiver::class.java)
-    }
     
     private val handler = Handler(Looper.getMainLooper())
     
@@ -35,13 +23,11 @@ class ActionExecutor(private val service: KeyPlusAccessibilityService) {
     fun lockScreen() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
-        } else if (devicePolicyManager.isAdminActive(deviceAdminComponent)) {
-            devicePolicyManager.lockNow()
         } else {
             handler.post {
                 Toast.makeText(
                     service,
-                    "请先激活设备管理员权限以使用锁屏功能",
+                    "锁屏功能需要Android 9及以上版本",
                     Toast.LENGTH_SHORT
                 ).show()
             }
@@ -76,7 +62,7 @@ class ActionExecutor(private val service: KeyPlusAccessibilityService) {
             handler.post {
                 Toast.makeText(
                     service,
-                    "Android 9以下版本请使用系统截图功能",
+                    "截图功能需要Android 9及以上版本",
                     Toast.LENGTH_SHORT
                 ).show()
             }

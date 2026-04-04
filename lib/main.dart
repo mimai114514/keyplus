@@ -34,10 +34,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   
   bool _isAccessibilityEnabled = false;
   bool _hasOverlayPermission = false;
-  bool _isDeviceAdminEnabled = false;
-  int _androidVersion = 0;
-  
-  static const int androidP = 28;
 
   @override
   void initState() {
@@ -63,14 +59,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     try {
       final accessibility = await _channel.invokeMethod<bool>('isAccessibilityEnabled') ?? false;
       final overlay = await _channel.invokeMethod<bool>('hasOverlayPermission') ?? false;
-      final deviceAdmin = await _channel.invokeMethod<bool>('isDeviceAdminEnabled') ?? false;
-      final androidVersion = await _channel.invokeMethod<int>('getAndroidVersion') ?? 0;
       
       setState(() {
         _isAccessibilityEnabled = accessibility;
         _hasOverlayPermission = overlay;
-        _isDeviceAdminEnabled = deviceAdmin;
-        _androidVersion = androidVersion;
       });
     } on PlatformException catch (e) {
       debugPrint('Error checking permissions: ${e.message}');
@@ -92,16 +84,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       debugPrint('Error requesting overlay permission: ${e.message}');
     }
   }
-
-  Future<void> _requestDeviceAdmin() async {
-    try {
-      await _channel.invokeMethod('requestDeviceAdmin');
-    } on PlatformException catch (e) {
-      debugPrint('Error requesting device admin: ${e.message}');
-    }
-  }
-  
-  bool get _needsDeviceAdmin => _androidVersion < androidP;
 
   @override
   Widget build(BuildContext context) {
@@ -189,16 +171,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           isGranted: _hasOverlayPermission,
           onTap: _hasOverlayPermission ? null : _requestOverlayPermission,
         ),
-        if (_needsDeviceAdmin) ...[
-          const SizedBox(height: 8),
-          _buildPermissionItem(
-            title: '设备管理员',
-            description: '锁屏功能需要此权限（Android 9以下）',
-            isGranted: _isDeviceAdminEnabled,
-            onTap: _isDeviceAdminEnabled ? null : _requestDeviceAdmin,
-            isOptional: true,
-          ),
-        ],
       ],
     );
   }
@@ -208,36 +180,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     required String description,
     required bool isGranted,
     required VoidCallback? onTap,
-    bool isOptional = false,
   }) {
     return Card(
       child: ListTile(
         leading: Icon(
           isGranted ? Icons.check_circle : Icons.radio_button_unchecked,
-          color: isGranted ? Colors.green : (isOptional ? Colors.grey : Colors.orange),
+          color: isGranted ? Colors.green : Colors.orange,
         ),
-        title: Row(
-          children: [
-            Text(title),
-            if (isOptional) ...[
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade200,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(
-                  '可选',
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: Colors.grey.shade600,
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
+        title: Text(title),
         subtitle: Text(description),
         trailing: onTap != null
             ? TextButton(
