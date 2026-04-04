@@ -1,15 +1,20 @@
 package com.example.keyplus.accessibility
 
 import android.accessibilityservice.AccessibilityService
-import android.accessibilityservice.GestureDescription
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Intent
-import android.graphics.Path
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import android.widget.Toast
+import androidx.core.app.NotificationCompat
+import com.example.keyplus.MainActivity
+import com.example.keyplus.R
 import com.example.keyplus.service.FloatingWindowService
 import com.example.keyplus.utils.ActionExecutor
 import com.example.keyplus.utils.KeyDetector
@@ -29,6 +34,8 @@ class KeyPlusAccessibilityService : AccessibilityService() {
         fun isServiceEnabled(): Boolean = instance != null
         
         const val SOS_KEY_CODE = 133
+        private const val NOTIFICATION_CHANNEL_ID = "keyplus_accessibility_channel"
+        private const val NOTIFICATION_ID = 1000
     }
 
     override fun onCreate() {
@@ -36,12 +43,54 @@ class KeyPlusAccessibilityService : AccessibilityService() {
         instance = this
         keyDetector = KeyDetector()
         actionExecutor = ActionExecutor(this)
+        
+        keyDetector.onKeyActionListener = { action ->
+            executeAction(action)
+        }
+        
+        createNotificationChannel()
+        startForeground(NOTIFICATION_ID, createNotification())
     }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
         Toast.makeText(this, "KeyPlus无障碍服务已启动", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                NOTIFICATION_CHANNEL_ID,
+                "KeyPlus无障碍服务",
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = "KeyPlus无障碍服务运行中"
+                setShowBadge(false)
+            }
+            
+            val notificationManager = getSystemService(NotificationManager::class.java)
+            notificationManager.createNotificationChannel(channel)
+        }
+    }
+
+    private fun createNotification(): Notification {
+        val pendingIntent = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE
+        )
+        
+        return NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
+            .setContentTitle("KeyPlus")
+            .setContentText("无障碍服务运行中")
+            .setSmallIcon(android.R.drawable.ic_menu_manage)
+            .setContentIntent(pendingIntent)
+            .setOngoing(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .build()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {

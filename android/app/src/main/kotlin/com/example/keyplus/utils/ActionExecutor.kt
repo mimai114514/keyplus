@@ -6,14 +6,11 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.Rect
-import android.hardware.HardwareBuffer
 import android.media.MediaActionSound
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.view.PixelCopy
-import android.view.WindowMetrics
+import android.util.Log
 import android.widget.Toast
 import com.example.keyplus.accessibility.KeyPlusAccessibilityService
 import com.example.keyplus.receiver.DeviceAdminReceiver
@@ -30,6 +27,10 @@ class ActionExecutor(private val service: KeyPlusAccessibilityService) {
     }
     
     private val handler = Handler(Looper.getMainLooper())
+    
+    companion object {
+        private const val TAG = "ActionExecutor"
+    }
 
     fun lockScreen() {
         if (devicePolicyManager.isAdminActive(deviceAdminComponent)) {
@@ -78,80 +79,148 @@ class ActionExecutor(private val service: KeyPlusAccessibilityService) {
     
     private fun takeScreenshotApi30() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val sound = MediaActionSound()
-            sound.play(MediaActionSound.SHUTTER_CLICK)
-            
-            service.takeScreenshot(
-                android.view.Display.DEFAULT_DISPLAY,
-                service.mainExecutor,
-                object : AccessibilityService.TakeScreenshotCallback {
-                    override fun onSuccess(screenshot: AccessibilityService.ScreenshotResult) {
-                        val hardwareBuffer = screenshot.hardwareBuffer
-                        val bitmap = Bitmap.wrapHardwareBuffer(
-                            hardwareBuffer,
-                            screenshot.colorSpace
-                        )
-                        if (bitmap != null) {
-                            val softwareBitmap = bitmap.copy(Bitmap.Config.ARGB_8888, false)
-                            saveScreenshot(softwareBitmap)
-                            handler.post {
-                                Toast.makeText(service, "截图已保存", Toast.LENGTH_SHORT).show()
+            try {
+                val sound = MediaActionSound()
+                sound.play(MediaActionSound.SHUTTER_CLICK)
+                
+                service.takeScreenshot(
+                    android.view.Display.DEFAULT_DISPLAY,
+                    service.mainExecutor,
+                    object : AccessibilityService.TakeScreenshotCallback {
+                        override fun onSuccess(screenshot: AccessibilityService.ScreenshotResult) {
+                            try {
+                                val hardwareBuffer = screenshot.hardwareBuffer
+                                val colorSpace = screenshot.colorSpace
+                                
+                                val bitmap = Bitmap.wrapHardwareBuffer(hardwareBuffer, colorSpace)
+                                
+                                if (bitmap != null) {
+                                    val softwareBitmap = try {
+                                        bitmap.copy(Bitmap.Config.ARGB_8888, false)
+                                    } catch (e: Exception) {
+                                        Log.e(TAG, "Failed to copy bitmap", e)
+                                        null
+                                    }
+                                    
+                                    if (softwareBitmap != null) {
+                                        saveScreenshot(softwareBitmap)
+                                        handler.post {
+                                            Toast.makeText(service, "截图已保存", Toast.LENGTH_SHORT).show()
+                                        }
+                                    } else {
+                                        handler.post {
+                                            Toast.makeText(service, "截图处理失败", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                } else {
+                                    handler.post {
+                                        Toast.makeText(service, "截图数据无效", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                                
+                                hardwareBuffer.close()
+                            } catch (e: Exception) {
+                                Log.e(TAG, "Error processing screenshot", e)
+                                handler.post {
+                                    Toast.makeText(service, "截图处理出错: ${e.message}", Toast.LENGTH_SHORT).show()
+                                }
                             }
                         }
-                        hardwareBuffer.close()
-                        screenshot.hardwareBuffer.close()
-                    }
 
-                    override fun onFailure(errorCode: Int) {
-                        handler.post {
-                            Toast.makeText(
-                                service,
-                                "截图失败: $errorCode",
-                                Toast.LENGTH_SHORT
-                            ).show()
+                        override fun onFailure(errorCode: Int) {
+                            Log.e(TAG, "Screenshot failed with error code: $errorCode")
+                            val errorMessage = when (errorCode) {
+                                AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERNAL_ERROR -> "内部错误"
+                                AccessibilityService.ERROR_TAKE_SCREENSHOT_INVALID_DISPLAY -> "无效的显示屏"
+                                else -> "错误代码($errorCode)"
+                            }
+                            handler.post {
+                                Toast.makeText(
+                                    service,
+                                    "截图失败: $errorMessage",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
                         }
                     }
+                )
+            } catch (e: Exception) {
+                Log.e(TAG, "Exception during screenshot", e)
+                handler.post {
+                    Toast.makeText(service, "截图异常: ${e.message}", Toast.LENGTH_SHORT).show()
                 }
-            )
+            }
         }
     }
     
     private fun takeScreenshotApi28() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            val sound = MediaActionSound()
-            sound.play(MediaActionSound.SHUTTER_CLICK)
-            
-            service.takeScreenshot(
-                android.view.Display.DEFAULT_DISPLAY,
-                service.mainExecutor,
-                object : AccessibilityService.TakeScreenshotCallback {
-                    override fun onSuccess(screenshot: AccessibilityService.ScreenshotResult) {
-                        val hardwareBuffer = screenshot.hardwareBuffer
-                        val bitmap = Bitmap.wrapHardwareBuffer(
-                            hardwareBuffer,
-                            screenshot.colorSpace
-                        )
-                        if (bitmap != null) {
-                            val softwareBitmap = bitmap.copy(Bitmap.Config.ARGB_8888, false)
-                            saveScreenshot(softwareBitmap)
-                            handler.post {
-                                Toast.makeText(service, "截图已保存", Toast.LENGTH_SHORT).show()
+            try {
+                val sound = MediaActionSound()
+                sound.play(MediaActionSound.SHUTTER_CLICK)
+                
+                service.takeScreenshot(
+                    android.view.Display.DEFAULT_DISPLAY,
+                    service.mainExecutor,
+                    object : AccessibilityService.TakeScreenshotCallback {
+                        override fun onSuccess(screenshot: AccessibilityService.ScreenshotResult) {
+                            try {
+                                val hardwareBuffer = screenshot.hardwareBuffer
+                                val colorSpace = screenshot.colorSpace
+                                
+                                val bitmap = Bitmap.wrapHardwareBuffer(hardwareBuffer, colorSpace)
+                                
+                                if (bitmap != null) {
+                                    val softwareBitmap = try {
+                                        bitmap.copy(Bitmap.Config.ARGB_8888, false)
+                                    } catch (e: Exception) {
+                                        Log.e(TAG, "Failed to copy bitmap", e)
+                                        null
+                                    }
+                                    
+                                    if (softwareBitmap != null) {
+                                        saveScreenshot(softwareBitmap)
+                                        handler.post {
+                                            Toast.makeText(service, "截图已保存", Toast.LENGTH_SHORT).show()
+                                        }
+                                    } else {
+                                        handler.post {
+                                            Toast.makeText(service, "截图处理失败", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                } else {
+                                    handler.post {
+                                        Toast.makeText(service, "截图数据无效", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                                
+                                hardwareBuffer.close()
+                            } catch (e: Exception) {
+                                Log.e(TAG, "Error processing screenshot", e)
+                                handler.post {
+                                    Toast.makeText(service, "截图处理出错: ${e.message}", Toast.LENGTH_SHORT).show()
+                                }
                             }
                         }
-                        hardwareBuffer.close()
-                    }
 
-                    override fun onFailure(errorCode: Int) {
-                        handler.post {
-                            Toast.makeText(
-                                service,
-                                "截图失败: $errorCode",
-                                Toast.LENGTH_SHORT
-                            ).show()
+                        override fun onFailure(errorCode: Int) {
+                            Log.e(TAG, "Screenshot failed with error code: $errorCode")
+                            handler.post {
+                                Toast.makeText(
+                                    service,
+                                    "截图失败: $errorCode",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
                         }
                     }
+                )
+            } catch (e: Exception) {
+                Log.e(TAG, "Exception during screenshot", e)
+                handler.post {
+                    Toast.makeText(service, "截图异常: ${e.message}", Toast.LENGTH_SHORT).show()
                 }
-            )
+            }
         }
     }
     
@@ -177,7 +246,7 @@ class ActionExecutor(private val service: KeyPlusAccessibilityService) {
                 }
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            Log.e(TAG, "Error saving screenshot", e)
         }
     }
 }

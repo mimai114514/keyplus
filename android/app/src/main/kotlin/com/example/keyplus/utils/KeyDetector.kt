@@ -1,10 +1,19 @@
 package com.example.keyplus.utils
 
+import android.os.Handler
+import android.os.Looper
+
 class KeyDetector {
     private var lastSosPressTime = 0L
     private var sosPressStartTime = 0L
     private var isSosKeyPressed = false
     private var isVolumeDownPressed = false
+    private var pendingSinglePress = false
+    private var pendingRunnable: Runnable? = null
+    
+    private val handler = Handler(Looper.getMainLooper())
+    
+    var onKeyActionListener: ((KeyAction) -> Unit)? = null
     
     companion object {
         private const val LONG_PRESS_THRESHOLD = 500L
@@ -24,20 +33,39 @@ class KeyDetector {
         val currentTime = System.currentTimeMillis()
         
         if (isVolumeDownPressed) {
+            cancelPendingSinglePress()
             return KeyAction.COMBO_PRESS
         }
         
         if (pressDuration >= LONG_PRESS_THRESHOLD) {
+            cancelPendingSinglePress()
             return KeyAction.LONG_PRESS
         }
         
         if (currentTime - lastSosPressTime < DOUBLE_PRESS_THRESHOLD) {
+            cancelPendingSinglePress()
             lastSosPressTime = 0L
             return KeyAction.DOUBLE_PRESS
         }
         
         lastSosPressTime = currentTime
-        return KeyAction.SINGLE_PRESS
+        
+        pendingRunnable = Runnable {
+            if (pendingSinglePress) {
+                pendingSinglePress = false
+                onKeyActionListener?.invoke(KeyAction.SINGLE_PRESS)
+            }
+        }
+        pendingSinglePress = true
+        handler.postDelayed(pendingRunnable!!, DOUBLE_PRESS_THRESHOLD)
+        
+        return null
+    }
+    
+    private fun cancelPendingSinglePress() {
+        pendingSinglePress = false
+        pendingRunnable?.let { handler.removeCallbacks(it) }
+        pendingRunnable = null
     }
 
     fun onVolumeDownKeyDown() {
@@ -49,6 +77,7 @@ class KeyDetector {
     }
 
     fun reset() {
+        cancelPendingSinglePress()
         lastSosPressTime = 0L
         sosPressStartTime = 0L
         isSosKeyPressed = false
